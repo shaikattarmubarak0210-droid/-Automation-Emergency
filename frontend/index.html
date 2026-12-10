@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEGIS-MESH // AI Emergency Relief & Supply Chain Command</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-pulse"></div>
+        <div>
+          <h1>AEGIS-MESH <span class="tag">RELIEF OPS</span></h1>
+          <p class="subtitle">Multi-Agent Emergency Supply Chain &amp; Safe Routing Coordinator</p>
+        </div>
+      </div>
+
+      <div class="kpis" id="kpi-strip">
+        <div class="kpi">
+          <span class="kpi-label">SIM TICK</span>
+          <span class="kpi-val" id="kpi-tick">0</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">ACTIVE ORDERS</span>
+          <span class="kpi-val accent-blue" id="kpi-active">0</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">DELIVERED</span>
+          <span class="kpi-val accent-green" id="kpi-delivered">0</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">ESCALATED</span>
+          <span class="kpi-val accent-red" id="kpi-escalated">0</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">BLOCKED ROADS</span>
+          <span class="kpi-val accent-amber" id="kpi-blocked">0</span>
+        </div>
+      </div>
+
+      <div class="sim-controls">
+        <span class="conn-badge" id="conn-badge">CONNECTING</span>
+        <button class="btn btn-primary" id="btn-play-pause">Pause</button>
+        <button class="btn btn-secondary" id="btn-step">Step +1</button>
+        <button class="btn btn-ghost" id="btn-reset">Reset</button>
+      </div>
+    </header>
+
+    <!-- Scenario & Quick Dispatch Ribbon -->
+    <section class="command-ribbon">
+      <div class="ribbon-group">
+        <span class="ribbon-title">DISASTER SCENARIOS</span>
+        <button class="btn btn-danger-soft" id="btn-flash-flood">Flash Flood on Low Corridor</button>
+        <button class="btn btn-danger-soft" id="btn-bridge-collapse">Bridge Collapse</button>
+        <button class="btn btn-warn-soft" id="btn-stockout">Supplier Stockout</button>
+        <button class="btn btn-warn-soft" id="btn-breakdown">Vehicle Breakdown</button>
+      </div>
+      <div class="ribbon-group">
+        <span class="ribbon-title">DISPATCH</span>
+        <button class="btn btn-emerald" id="btn-urgent-med">+ Create Urgent Medical Order</button>
+        <button class="btn btn-secondary" id="btn-open-order-modal">+ Custom Relief Order</button>
+      </div>
+    </section>
+
+    <!-- Main Workspace Grid -->
+    <main class="main-grid">
+      <!-- Left: Interactive Regional Map -->
+      <section class="panel map-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Regional Relief Corridor Map (12-Node Mesh)</h2>
+            <span class="panel-hint">Click any road corridor to inject a custom hazard &bull; Hover nodes/vehicles for telemetry</span>
+          </div>
+          <div class="map-legend">
+            <span class="leg"><i class="dot safe"></i>Safe</span>
+            <span class="leg"><i class="dot warn"></i>Moderate Hazard</span>
+            <span class="leg"><i class="dot high"></i>High (&gt;0.75)</span>
+            <span class="leg"><i class="dot blocked"></i>Blocked</span>
+            <span class="leg"><i class="dot route"></i>Active Route</span>
+          </div>
+        </div>
+        <div class="map-container">
+          <svg id="regional-map" viewBox="0 0 920 520" preserveAspectRatio="xMidYMid meet"></svg>
+          <div id="map-tooltip" class="map-tooltip hidden"></div>
+        </div>
+      </section>
+
+      <!-- Right Column: Escalations + Live Agent Feed -->
+      <aside class="right-col">
+        <!-- Human-in-the-Loop Escalations -->
+        <section class="panel escalation-panel" id="escalation-panel">
+          <div class="panel-header">
+            <h2>Human-in-the-Loop Escalations</h2>
+            <span class="count-pill" id="esc-count">0</span>
+          </div>
+          <div class="panel-body scrollable" id="escalation-list">
+            <div class="empty-state">No active escalations. Autonomous mesh nominal.</div>
+          </div>
+        </section>
+
+        <!-- Live Agent Activity Feed -->
+        <section class="panel feed-panel">
+          <div class="panel-header">
+            <h2>Live Multi-Agent Activity Feed</h2>
+            <span class="badge-live">REAL-TIME</span>
+          </div>
+          <div class="panel-body scrollable" id="agent-feed"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Bottom Operational Tables -->
+    <section class="panel bottom-panel">
+      <div class="tabs-bar">
+        <button class="tab-btn active" data-tab="orders">Relief Orders</button>
+        <button class="tab-btn" data-tab="fleet">Fleet Telemetry (6 Units)</button>
+        <button class="tab-btn" data-tab="inventory">Regional Supplier Inventory</button>
+        <button class="tab-btn" data-tab="hazards">Active Hazard Zones</button>
+      </div>
+      <div class="tab-content" id="tab-orders"></div>
+      <div class="tab-content hidden" id="tab-fleet"></div>
+      <div class="tab-content hidden" id="tab-inventory"></div>
+      <div class="tab-content hidden" id="tab-hazards"></div>
+    </section>
+  </div>
+
+  <!-- Custom Order Modal -->
+  <div class="modal-backdrop hidden" id="order-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Create Relief Dispatch Order</h3>
+        <button class="btn-close" id="close-order-modal">&times;</button>
+      </div>
+      <form id="order-form" class="modal-form">
+        <label>
+          Destination Shelter / Node
+          <select id="ord-dest" required>
+            <option value="N-SHL-EAST">Eastside Community Shelter (N-SHL-EAST)</option>
+            <option value="N-SHL-DELTA">Delta Floodplain Camp (N-SHL-DELTA)</option>
+            <option value="N-SHL-RIDGE">Ridgeview Mountain Shelter (N-SHL-RIDGE)</option>
+          </select>
+        </label>
+        <label>
+          Supply SKU
+          <select id="ord-sku" required>
+            <option value="WATER-CASE">WATER-CASE (Drinking Water Cases)</option>
+            <option value="INSULIN-COLD">INSULIN-COLD (Cold-Chain Insulin)</option>
+            <option value="TRAUMA-KIT">TRAUMA-KIT (Emergency Trauma Kits)</option>
+            <option value="MRE-PACK">MRE-PACK (Emergency Food Rations)</option>
+            <option value="GEN-FUEL">GEN-FUEL (Generator Fuel Packs)</option>
+            <option value="TARP-SHELTER">TARP-SHELTER (Emergency Shelter Tarps)</option>
+          </select>
+        </label>
+        <div class="form-row">
+          <label>
+            Quantity
+            <input type="number" id="ord-qty" min="1" max="500" value="40" required />
+          </label>
+          <label>
+            Priority (1 = Critical)
+            <input type="number" id="ord-prio" min="1" max="5" value="1" required />
+          </label>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="ord-cold" />
+          Requires Cold Chain Transport
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="cancel-order-modal">Cancel</button>
+          <button type="submit" class="btn btn-emerald">Dispatch Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Hazard Injection Modal -->
+  <div class="modal-backdrop hidden" id="hazard-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Inject Corridor Hazard (<span id="haz-edge-label"></span>)</h3>
+        <button class="btn-close" id="close-hazard-modal">&times;</button>
+      </div>
+      <form id="hazard-form" class="modal-form">
+        <input type="hidden" id="haz-edge-id" />
+        <label>
+          Hazard Type
+          <select id="haz-type">
+            <option value="flood">Flash Flood</option>
+            <option value="landslide">Landslide</option>
+            <option value="bridge_damage">Bridge Damage</option>
+            <option value="storm_cell">Severe Storm Cell</option>
+          </select>
+        </label>
+        <label>
+          Severity: <span id="haz-sev-val">0.85</span>
+          <input type="range" id="haz-sev" min="0.1" max="1.0" step="0.05" value="0.85" />
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="haz-blocked" />
+          Force Corridor Blocked (Impassable)
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="cancel-hazard-modal">Cancel</button>
+          <button type="submit" class="btn btn-danger-soft">Inject Hazard &amp; Reroute</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
